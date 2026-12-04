@@ -1,0 +1,83 @@
+# Observability stack for Tectonic (separate from the root docker-compose.yml demo target).
+# Run from repo root:  docker compose -f monitoring/docker-compose.yml up -d
+services:
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: tectonic-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    # Lets Prometheus scrape the Streamlit console's :8000/metrics on the host/WSL
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  pushgateway:
+    image: prom/pushgateway:v1.9.0
+    container_name: tectonic-pushgateway
+    ports:
+      - "9091:9091"
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: tectonic-grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-tectonic}
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/tectonic.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3009:3000"
+    depends_on:
+      - prometheus
+
+  nagios:
+    build:
+      context: ./nagios
+    container_name: tectonic-nagios
+    environment:
+      - NAGIOSADMIN_USER=nagiosadmin
+      - NAGIOSADMIN_PASS=${NAGIOS_ADMIN_PASSWORD:-tectonic}
+      - TECTONIC_WEBHOOK_URL=http://host.docker.internal:8001/api/ops/nagios-event
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nagios/tectonic.cfg:/opt/nagios/etc/objects/tectonic.cfg:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - prometheus
+      - pushgateway
+      - grafana
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8001
+    container_name: tectonic-frontend
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+  freellmapi-bridge:
+    image: nginx:1.27-alpine
+    container_name: tectonic-freellmapi-bridge
+    volumes:
+      - ./freellmapi-bridge.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "31416:31416"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:

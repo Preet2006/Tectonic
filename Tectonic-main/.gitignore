@@ -1,0 +1,58 @@
+# Python Environments
+.env
+.venv/
+env/
+venv/
+
+# Byte-compiled / optimized files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Vector DB Storage (These are massive binary files, do not push to GitHub!)
+vector_db/chroma_storage/
+
+# macOS/Windows system files
+.DS_Store
+Thumbs.db.env.*
+!.env.example
+
+# Tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Terraform
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# Tectonic runtime outputs (CI)
+compose_error.log
+tf_error.log
+tectonic_pr_body.md
+tectonic_summary.json
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Next.js frontend & runtime ops state
+frontend/node_modules/
+frontend/.next/
+scaling/autoscaler_state.json
+scaling/policy.json
+.tectonic_run/
+graphify-out/cache/

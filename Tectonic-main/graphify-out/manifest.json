@@ -1,0 +1,392 @@
+{
+  ".github/workflows/tectonic-remediate.yml": {
+    "mtime": 1792952802.4120722,
+    "seen": 1795868495.9882863,
+    "ast_hash": "48cc3a3090fea3607ec4c05b395f93f7",
+    "semantic_hash": ""
+  },
+  "agents/engineer.py": {
+    "mtime": 1795868256.9258878,
+    "seen": 1795868495.988292,
+    "ast_hash": "b8a093de605a32de1c68ba6edcd0e280",
+    "semantic_hash": ""
+  },
+  "agents/explainer.py": {
+    "mtime": 1793567533.1476822,
+    "seen": 1795868495.988295,
+    "ast_hash": "7866b42915591ce53e388f255000625c",
+    "semantic_hash": ""
+  },
+  "agents/gatekeeper.py": {
+    "mtime": 1791380752.1585395,
+    "seen": 1792951399.8461063,
+    "ast_hash": "bfbdac7340702ec20e8fdc9af6e9c370",
+    "semantic_hash": ""
+  },
+  "agents/gitops.py": {
+    "mtime": 1791383196.6586,
+    "seen": 1792951399.846108,
+    "ast_hash": "300b35c0e36d384f9f92ac1ea1e67a2c",
+    "semantic_hash": ""
+  },
+  "agents/observer.py": {
+    "mtime": 1791378842.9779,
+    "seen": 1792951399.8461096,
+    "ast_hash": "91decdf8fd313e8b74de3c70aab7d859",
+    "semantic_hash": ""
+  },
+  "agents/reviewer.py": {
+    "mtime": 1793034686.2736828,
+    "seen": 1795868495.9884634,
+    "ast_hash": "ea60e6a3a055c9cc7dfbc9374685669e",
+    "semantic_hash": ""
+  },
+  "cli_remediate.py": {
+    "mtime": 1793034686.2507184,
+    "seen": 1795868495.988466,
+    "ast_hash": "cd60025e1f82fbeb384550afa6d8c146",
+    "semantic_hash": ""
+  },
+  "dashboard.py": {
+    "mtime": 1793034686.2931788,
+    "seen": 1795868495.9884675,
+    "ast_hash": "704606a92f5eb1d3a22ce696ef6db3bf",
+    "semantic_hash": ""
+  },
+  "docker-compose.yml": {
+    "mtime": 1795806126.9033935,
+    "seen": 1795868495.9884684,
+    "ast_hash": "95fc7395ac8252c916fafd2da51c828b",
+    "semantic_hash": ""
+  },
+  "inject_rule.py": {
+    "mtime": 1787420689.196989,
+    "seen": 1792951399.8461182,
+    "ast_hash": "1f153f0a3eb20028941f1f73b4b8fe0c",
+    "semantic_hash": ""
+  },
+  "main.py": {
+    "mtime": 1793034652.9759395,
+    "seen": 1795868495.9885197,
+    "ast_hash": "1c91994afcda0e1d5179daaaa8422e9f",
+    "semantic_hash": ""
+  },
+  "pages/1_RAG_Playground.py": {
+    "mtime": 1788157534.5517464,
+    "seen": 1792951399.8461213,
+    "ast_hash": "405319b8a1f06f6e2aeae9d5087f5733",
+    "semantic_hash": ""
+  },
+  "pages/2_CICD_Pipeline.py": {
+    "mtime": 1793034686.3334162,
+    "seen": 1795868495.988574,
+    "ast_hash": "03e66debf7a75f585a240e96b1ec0415",
+    "semantic_hash": ""
+  },
+  "sandbox/executor.py": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9885752,
+    "ast_hash": "7875a4fc05e8b98669bd2671a02aed6c",
+    "semantic_hash": ""
+  },
+  "state.py": {
+    "mtime": 1795868250.7122834,
+    "seen": 1795868495.988585,
+    "ast_hash": "c1b5b00c5309a3ea8d79848e7250976a",
+    "semantic_hash": ""
+  },
+  "tests/test_core.py": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9885876,
+    "ast_hash": "cdd862747b29b22fa475e57263198c8d",
+    "semantic_hash": ""
+  },
+  "utils.py": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.988592,
+    "ast_hash": "86e1b38785fc35332733f67534302fcd",
+    "semantic_hash": ""
+  },
+  "vector_db/build_db.py": {
+    "mtime": 1791378704.050787,
+    "seen": 1792951399.8461297,
+    "ast_hash": "b33523263ab6a2306dac860f33226b0a",
+    "semantic_hash": ""
+  },
+  "vector_db/scraper.py": {
+    "mtime": 1791378744.2167203,
+    "seen": 1792951399.8461308,
+    "ast_hash": "eec66cd41bb8710692809f4507b78c8f",
+    "semantic_hash": ""
+  },
+  "CLAUDE.md": {
+    "mtime": 1793034777.7447329,
+    "seen": 1795868495.9886682,
+    "ast_hash": "7fa6e5e54b62a09e1207e81736916c54",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1795806248.0491817,
+    "seen": 1795868495.9886694,
+    "ast_hash": "636e8d8ca09281ee2a80ae56a3be3935",
+    "semantic_hash": ""
+  },
+  "docs/docker_compose_syntax.txt": {
+    "mtime": 1795806126.9108512,
+    "seen": 1795868495.9886708,
+    "ast_hash": "b95bf5997c2ff04d1c9d6ce7ede61ea0",
+    "semantic_hash": ""
+  },
+  "docs/terraform_syntax_rules.txt": {
+    "mtime": 1795806126.9108512,
+    "seen": 1795868495.9886723,
+    "ast_hash": "aac1312f76719af7f23545a4e82f6e21",
+    "semantic_hash": ""
+  },
+  "requirements.txt": {
+    "mtime": 1793034686.514289,
+    "seen": 1795868495.9886732,
+    "ast_hash": "c223475ed52e17017bc6043ffa110370",
+    "semantic_hash": ""
+  },
+  "agents/iac_graph.py": {
+    "mtime": 1795868186.6723433,
+    "seen": 1795868495.9884238,
+    "ast_hash": "367c04ecfb36f8f7ac7d286d0b809ffc",
+    "semantic_hash": ""
+  },
+  "api_server.py": {
+    "mtime": 1795868275.5804722,
+    "seen": 1795868495.9884646,
+    "ast_hash": "5d5762841dda201d02201068f5a3261a",
+    "semantic_hash": ""
+  },
+  "eval_data/tectonic_eval.json": {
+    "mtime": 1795868391.9786606,
+    "seen": 1795868495.98847,
+    "ast_hash": "5085ec0f11c7151653d2ba42237afcc7",
+    "semantic_hash": ""
+  },
+  "frontend/next.config.ts": {
+    "mtime": 1795806126.915821,
+    "seen": 1795868495.9884713,
+    "ast_hash": "8a9becd0dd0447503aa37374a503d4d9",
+    "semantic_hash": ""
+  },
+  "frontend/package.json": {
+    "mtime": 1795806126.915821,
+    "seen": 1795868495.9884725,
+    "ast_hash": "02d2f19ed40ffa43c32f437873926f92",
+    "semantic_hash": ""
+  },
+  "frontend/postcss.config.mjs": {
+    "mtime": 1795806126.915821,
+    "seen": 1795868495.988474,
+    "ast_hash": "239f3ebf717465dc636818a1a619398d",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/layout.tsx": {
+    "mtime": 1795806126.9168777,
+    "seen": 1795868495.9884748,
+    "ast_hash": "3ed584176d33877d4978cd6943001f46",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/page.tsx": {
+    "mtime": 1795806126.9168777,
+    "seen": 1795868495.9884763,
+    "ast_hash": "d083252c2045cfebb9bec00a548ed774",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/EvaluationStudio.tsx": {
+    "mtime": 1795868411.1439693,
+    "seen": 1795868495.9884775,
+    "ast_hash": "a8b61f5f845040e322278b457378da4f",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/LiveOpsStudio.tsx": {
+    "mtime": 1795806887.4696946,
+    "seen": 1795868495.9884787,
+    "ast_hash": "30c8b22e8cd92e204c277d8fc79fe3de",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/RagStudio.tsx": {
+    "mtime": 1795806881.897335,
+    "seen": 1795868495.9884803,
+    "ast_hash": "3ceb79b7636307550afd0bdf92940880",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/RepairStudio.tsx": {
+    "mtime": 1795868460.4121418,
+    "seen": 1795868495.9884813,
+    "ast_hash": "1283e56b5bbbf57d240184016390d370",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/TectonicShell.tsx": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9884822,
+    "ast_hash": "004d277b835f81bf145b6d0bb7bc09e8",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/api.ts": {
+    "mtime": 1795868461.3881867,
+    "seen": 1795868495.9884834,
+    "ast_hash": "57082d3c9bd7419ad3927005e035a317",
+    "semantic_hash": ""
+  },
+  "frontend/tsconfig.json": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9884846,
+    "ast_hash": "0571b7572750de64278b413e513f8022",
+    "semantic_hash": ""
+  },
+  "metrics.py": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.988521,
+    "ast_hash": "c044c21099afbfd0df85f8e3125548c4",
+    "semantic_hash": ""
+  },
+  "monitoring/docker-compose.yml": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9885225,
+    "ast_hash": "87072da0f09ea166d458c49e9fd51d8a",
+    "semantic_hash": ""
+  },
+  "monitoring/grafana/dashboards/tectonic.json": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9885235,
+    "ast_hash": "7026b6492871c95aa8703dc7d465e4ae",
+    "semantic_hash": ""
+  },
+  "monitoring/grafana/provisioning/dashboards/tectonic.yml": {
+    "mtime": 1793034713.648725,
+    "seen": 1795868495.988526,
+    "ast_hash": "a83df6ae82af0862239f6ab0aace7c50",
+    "semantic_hash": ""
+  },
+  "monitoring/grafana/provisioning/datasources/prometheus.yml": {
+    "mtime": 1793034713.2088404,
+    "seen": 1795868495.9885273,
+    "ast_hash": "62932ef70c2adc2fc9e592dd11c65907",
+    "semantic_hash": ""
+  },
+  "monitoring/nagios/check_tectonic_autoscaler.py": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.988529,
+    "ast_hash": "ae0d5ddd11c901571d06794b27e713ee",
+    "semantic_hash": ""
+  },
+  "monitoring/nagios/tectonic_event_handler.sh": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.98853,
+    "ast_hash": "d9930b55a31f588783c5fe287dec98c2",
+    "semantic_hash": ""
+  },
+  "monitoring/prometheus/alerts.yml": {
+    "mtime": 1793034712.6889753,
+    "seen": 1795868495.988531,
+    "ast_hash": "73a7de11c013b4af5c5975c199f7ce6c",
+    "semantic_hash": ""
+  },
+  "monitoring/prometheus/prometheus.yml": {
+    "mtime": 1793034712.2770817,
+    "seen": 1795868495.9885325,
+    "ast_hash": "b7fab16f28ae842a7689ac2a5e5cb08f",
+    "semantic_hash": ""
+  },
+  "notifier/__init__.py": {
+    "mtime": 1792952752.881879,
+    "seen": 1795868495.9885335,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  "notifier/telegram.py": {
+    "mtime": 1792952767.8777602,
+    "seen": 1795868495.9885345,
+    "ast_hash": "c633d55e72704029f88f71303c9c201f",
+    "semantic_hash": ""
+  },
+  "notifier/telegram_bot.py": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9885356,
+    "ast_hash": "e5d10f12cc0c446aad1f352b9e9e8511",
+    "semantic_hash": ""
+  },
+  "scaling/autoscaler.py": {
+    "mtime": 1795806786.5893812,
+    "seen": 1795868495.9885764,
+    "ast_hash": "1c06151ea9e90689748c49edc9c5bfbf",
+    "semantic_hash": ""
+  },
+  "scaling/demo_app/app.py": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9885778,
+    "ast_hash": "13dd84299dcdb32d07979ae0c13fdc55",
+    "semantic_hash": ""
+  },
+  "scaling/docker-compose.yml": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.988579,
+    "ast_hash": "16e9ee3e1e2df5e260b6c5a65bf9fa56",
+    "semantic_hash": ""
+  },
+  "scaling/load_test.py": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9885805,
+    "ast_hash": "8c5b6b4b613c913cc4637c33a9115538",
+    "semantic_hash": ""
+  },
+  "scaling/policy.json": {
+    "mtime": 1795807027.3638878,
+    "seen": 1795868495.9885814,
+    "ast_hash": "e67c73a95a5da5b4f4daa2aeccdf38a3",
+    "semantic_hash": ""
+  },
+  "seed_metrics.py": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9885824,
+    "ast_hash": "7d56ed458592325028c18f67144fa0ac",
+    "semantic_hash": ""
+  },
+  "start_tectonic.sh": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9885836,
+    "ast_hash": "a1230e4a6a774654308d9acb2748d6ae",
+    "semantic_hash": ""
+  },
+  "stop_tectonic.sh": {
+    "mtime": 1795806126.9175546,
+    "seen": 1795868495.9885862,
+    "ast_hash": "b37843963d8853b0c336279f23ec838d",
+    "semantic_hash": ""
+  },
+  "tests/test_metrics.py": {
+    "mtime": 1793034747.5029912,
+    "seen": 1795868495.9885886,
+    "ast_hash": "26d55f382b979e7ba1936a80c0079d02",
+    "semantic_hash": ""
+  },
+  "tests/test_notifier.py": {
+    "mtime": 1792952816.484109,
+    "seen": 1795868495.9885895,
+    "ast_hash": "e385eed4070f96dac97300f45dde3044",
+    "semantic_hash": ""
+  },
+  "tests/test_v2_stack.py": {
+    "mtime": 1795868305.5783486,
+    "seen": 1795868495.988591,
+    "ast_hash": "29599cf00f06bcbf5208d995b86840dc",
+    "semantic_hash": ""
+  },
+  "vector_db/hybrid_rag.py": {
+    "mtime": 1795806686.6801789,
+    "seen": 1795868495.98863,
+    "ast_hash": "69f09fcdfb9f71f6fcd648a56a191a6c",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1795806126.9108512,
+    "seen": 1795868495.9886663,
+    "ast_hash": "7fa6e5e54b62a09e1207e81736916c54",
+    "semantic_hash": ""
+  }
+}

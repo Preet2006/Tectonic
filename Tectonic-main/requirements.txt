@@ -1,0 +1,11 @@
+streamlit
+beautifulsoup4
+chromadb
+requests
+langgraph
+langchain-core
+pydantic
+docker
+python-dotenv
+pytest
+prometheus-client

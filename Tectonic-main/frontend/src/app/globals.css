@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  /* Archon-inspired obsidian surface hierarchy */
+  --color-canvas: #08090a;
+  --color-surface: #0c0e12;
+  --color-raised: #12151c;
+  --color-overlay: #1a1e26;
+  --color-selected: #1e293b;
+
+  /* Borders */
+  --color-line-subtle: #161922;
+  --color-line: #1a1e26;
+  --color-line-strong: #273244;
+
+  /* Text hierarchy */
+  --color-fg-strong: #f8fafc;
+  --color-fg: #e2e5ea;
+  --color-fg-soft: #cbd5e1;
+  --color-fg-muted: #94a3b8;
+  --color-fg-subtle: #7d8799;
+
+  /* Semantic accents */
+  --color-accent: #3b82f6;
+  --color-accent-fg: #60a5fa;
+  --color-accent-strong: #2563eb;
+  --color-info: #38bdf8;
+  --color-success: #10b981;
+  --color-success-fg: #34d399;
+  --color-warning: #f59e0b;
+  --color-warning-fg: #fbbf24;
+  --color-danger: #ef4444;
+  --color-danger-fg: #f87171;
+  --color-ai: #a78bfa;
+
+  --radius-panel: 0.625rem;
+  --radius-control: 0.5rem;
+}
+
+html,
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-fg);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #08090a;
+}
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}

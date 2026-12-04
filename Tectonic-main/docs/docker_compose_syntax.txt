@@ -1,0 +1,33 @@
+# Docker Compose Syntax Reference Guide
+
+## Ports Specification
+When mapping ports in docker-compose, the correct syntax is a list of strings mapping the host port to the container port.
+Incorrect: ports: 5432:5432
+Incorrect: ports: [5432:5432]
+Correct: 
+ports:
+  - "5432:5432"
+Always wrap port mappings in quotes to avoid YAML parsing errors with base-60 numbers.
+
+## Volumes Specification
+Volumes are used to persist data. The syntax requires mapping a local host directory or named volume to a container path.
+Correct:
+volumes:
+  - ./postgres_data:/var/lib/postgresql/data
+
+## Versioning
+The `version` key at the top of the docker-compose.yml is deprecated in modern Docker Compose implementations, but if used, it should be a string.
+Correct: version: '3.8'
+
+## Auto-Scaling, Replicas, and Resource Limits
+When configuring scalable services in Docker Compose, `deploy.replicas` must be a positive integer, and `deploy.resources.limits.cpus` must be a quoted string (e.g., `"0.25"`). Never assign `container_name` on a horizontally scalable service because multiple replicas cannot share the same static container name.
+Correct:
+services:
+  web:
+    image: nginx:alpine
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
