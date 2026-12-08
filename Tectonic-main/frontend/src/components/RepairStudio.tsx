@@ -147,7 +147,7 @@ export function RepairStudio() {
   const [targetFile, setTargetFile] = useState("docker-compose.yml");
   const [errorLogs, setErrorLogs] = useState("");
   const [code, setCode] = useState("");
-  const [modelChoice, setModelChoice] = useState(AVAILABLE_MODELS[1].id);
+  const [modelChoice, setModelChoice] = useState("groq:qwen/qwen3.8-27b");
   const [running, setRunning] = useState(false);
   const [nodes, setNodes] = useState<LiveNodeState[]>(INITIAL_NODES);
   const [result, setResult] = useState<RemediateResponse | null>(null);

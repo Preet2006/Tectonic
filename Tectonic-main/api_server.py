@@ -333,7 +333,7 @@ class RemediateRequest(BaseModel):
     error_logs: str
     code: str
     target_file: str = "docker-compose.yml"
-    model_choice: str = "groq:openai/gpt-oss-120b"
+    model_choice: str = "groq:qwen/qwen3.8-27b"
 
 
 class GitOpsPRRequest(BaseModel):

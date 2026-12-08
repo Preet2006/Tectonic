@@ -2,6 +2,7 @@ export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001";
 
 export const AVAILABLE_MODELS = [
+  { id: "groq:qwen/qwen3.8-27b", label: "Groq Qwen 3.8 27B" },
   { id: "freellmapi:auto", label: "FreeLLMAPI (auto router)" },
   { id: "groq:openai/gpt-oss-120b", label: "Groq • gpt-oss-120b" },
   { id: "groq:llama-3.3-70b-versatile", label: "Groq • llama-3.3-70b" },

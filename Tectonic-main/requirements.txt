@@ -1,4 +1,6 @@
 streamlit
+fastapi
+uvicorn
 beautifulsoup4
 chromadb
 requests
