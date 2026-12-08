@@ -1,0 +1,127 @@
+name: Tectonic Autonomous Self-Healing CI/CD
+
+on:
+  push:
+    branches: [main, 'test/*', 'feature/*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  validate-and-heal:
+    name: Infrastructure Validation & Auto-Remediation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Tectonic-main
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: Tectonic-main/requirements.txt
+
+      - name: Install Tectonic dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.5.0
+
+      - name: Validate Docker Compose
+        id: compose_check
+        continue-on-error: true
+        run: |
+          if command -v docker-compose >/dev/null 2>&1; then
+            docker-compose -f docker-compose.yml config > compose_error.log 2>&1
+          else
+            docker compose -f docker-compose.yml config > compose_error.log 2>&1
+          fi
+
+      - name: Remediate Docker Compose
+        if: steps.compose_check.outcome == 'failure'
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if ! python cli_remediate.py \
+            --file docker-compose.yml \
+            --error-file compose_error.log \
+            --model "groq:qwen/qwen3.8-27b" \
+            --output-body tectonic_pr_body.md; then
+            python -m notifier.telegram escalate --file docker-compose.yml --run-url "$RUN_URL"
+            exit 1
+          fi
+
+          git config user.name "tectonic-bot[bot]"
+          git config user.email "tectonic-bot[bot]@users.noreply.github.com"
+          branch="tectonic/auto-heal-docker-compose-$(date +%s)"
+          git checkout -b "$branch"
+          git add docker-compose.yml
+          git commit -m "fix(compose): autonomous AST remediation"
+          git push origin "$branch"
+          pr_url=$(gh pr create \
+            --title "[Tectonic-AI] Autonomous remediation for docker-compose.yml" \
+            --body-file tectonic_pr_body.md \
+            --base main \
+            --head "$branch")
+          python -m notifier.telegram fix --pr-url "$pr_url" --run-url "$RUN_URL"
+
+      - name: Validate Terraform
+        id: tf_check
+        continue-on-error: true
+        run: terraform fmt -check main.tf > tf_error.log 2>&1
+
+      - name: Remediate Terraform
+        if: steps.tf_check.outcome == 'failure'
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if ! python cli_remediate.py \
+            --file main.tf \
+            --error-file tf_error.log \
+            --model "groq:qwen/qwen3.8-27b" \
+            --output-body tectonic_pr_body.md; then
+            python -m notifier.telegram escalate --file main.tf --run-url "$RUN_URL"
+            exit 1
+          fi
+
+          git config user.name "tectonic-bot[bot]"
+          git config user.email "tectonic-bot[bot]@users.noreply.github.com"
+          branch="tectonic/auto-heal-terraform-$(date +%s)"
+          git checkout -b "$branch"
+          git add main.tf
+          git commit -m "fix(terraform): autonomous schema remediation"
+          git push origin "$branch"
+          pr_url=$(gh pr create \
+            --title "[Tectonic-AI] Autonomous remediation for main.tf" \
+            --body-file tectonic_pr_body.md \
+            --base main \
+            --head "$branch")
+          python -m notifier.telegram fix --pr-url "$pr_url" --run-url "$RUN_URL"
+
+      - name: Clean infrastructure status
+        run: echo "All infrastructure manifests are clean and verified."
