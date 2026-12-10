@@ -1,0 +1,48 @@
+services:
+  tectonic-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.control
+    container_name: tectonic-api
+    env_file:
+      - .env
+    environment:
+      PYTHONUTF8: "1"
+      TECTONIC_HOST_GATEWAY: host.docker.internal
+    ports:
+      - "8000:8000"
+      - "8001:8001"
+    volumes:
+      - .:/app
+      - /var/run/docker.sock:/var/run/docker.sock
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    command: ["python", "-X", "utf8", "api_server.py"]
+
+  tectonic-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.control
+    container_name: tectonic-worker
+    env_file:
+      - .env
+    environment:
+      PYTHONUTF8: "1"
+      TECTONIC_HOST_GATEWAY: host.docker.internal
+      TECTONIC_LB_URL: http://host.docker.internal:8085/health
+      TECTONIC_DOCKER_COMPOSE_BIN: docker-compose
+      PROMETHEUS_PUSHGATEWAY_URL: http://host.docker.internal:9091
+    volumes:
+      - .:/app
+      - /var/run/docker.sock:/var/run/docker.sock
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - >-
+        python -X utf8 scaling/autoscaler.py &
+        python -X utf8 -m notifier.telegram_bot &
+        wait

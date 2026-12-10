@@ -124,7 +124,8 @@ def evaluate_scaling_decision(
     return "steady", replica_count, "within_bounds", 0
 
 
-def probe_lb_latency(url: str = "http://localhost:8085/health") -> float:
+def probe_lb_latency(url: str | None = None) -> float:
+    url = url or os.getenv("TECTONIC_LB_URL", "http://localhost:8085/health")
     t0 = time.perf_counter()
     try:
         r = requests.get(url, timeout=2.0)
@@ -184,9 +185,8 @@ def compute_container_metrics(container) -> dict[str, Any]:
 
 
 def scale_service(target_replicas: int) -> tuple[bool, str]:
-    cmd = [
-        "docker",
-        "compose",
+    compose_bin = os.getenv("TECTONIC_DOCKER_COMPOSE_BIN", "docker compose").split()
+    cmd = compose_bin + [
         "-p",
         PROJECT_NAME,
         "-f",

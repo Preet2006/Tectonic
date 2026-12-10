@@ -26,6 +26,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 REPO_ROOT = Path(__file__).resolve().parent
+HOST_GATEWAY = os.getenv("TECTONIC_HOST_GATEWAY", "localhost")
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
@@ -456,7 +457,7 @@ def _fetch_nagios_services() -> dict[str, Any]:
 
     # Fallback direct active probes when Nagios container isn't running yet
     fallback_targets = [
-        ("tectonic-host", "Demo-App HTTP Health (LB :8085)", "http://localhost:8085/health", True),
+        ("tectonic-host", "Demo-App HTTP Health (LB :8085)", f"http://{HOST_GATEWAY}:8085/health", True),
         ("tectonic-host", "Tectonic API Control Plane (:8001)", "http://localhost:8001/api/health", False),
         ("tectonic-monitoring", "Prometheus TSDB (:9090)", "http://localhost:9090/-/healthy", False),
         ("tectonic-monitoring", "Grafana Dashboard (:3009)", "http://localhost:3009/api/health", False),
@@ -799,7 +800,7 @@ def ops_status():
     avg_quota = round(sum(c["quota_cpu_pct"] for c in containers_data) / replica_count, 2) if replica_count else 0.0
     avg_mem = round(sum(c["memory_mb"] for c in containers_data) / replica_count, 2) if replica_count else 0.0
 
-    lb_probe = _probe_http("http://localhost:8085/health", timeout=1.5)
+    lb_probe = _probe_http(f"http://{HOST_GATEWAY}:8085/health", timeout=1.5)
     nagios = _fetch_nagios_services()
 
     with LOAD_BURST_LOCK:
@@ -849,7 +850,7 @@ def update_ops_policy(req: PolicyUpdateRequest):
 
 
 def _background_load_burst(duration_s: float, concurrency: int, rounds: int) -> None:
-    url = "http://localhost:8085/compute"
+    url = f"http://{HOST_GATEWAY}:8085/compute"
     deadline = time.time() + duration_s
     latencies: list[float] = []
 
