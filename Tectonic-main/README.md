@@ -1,344 +1,335 @@
-<!-- docker compose -f monitoring/docker-compose.yml up -d
+# Tectonic — Autonomous IaC Remediation and AIOps Platform
 
-./.venv/bin/python3 -m notifier.telegram_bot
+Tectonic is a closed-loop infrastructure repair platform. It detects failed Docker Compose or Terraform validation, classifies the incident, retrieves relevant infrastructure rules, asks an LLM for a focused repair, verifies the result in an ephemeral Docker sandbox, explains the root cause, and delivers the verified change through GitHub/GitOps.
 
-./.venv/bin/streamlit run dashboard.py
+> Tectonic proposes and validates IaC changes. It does not automatically run Terraform against AWS. A human reviews and merges the generated pull request before deployment.
 
-./.venv/bin/python3 seed_metrics.py 
-./start_tectonic.sh -->
-# Tectonic: Autonomous Infrastructure-as-Code (IaC) Auto-Remediation Engine
+## Interview summary
 
-[![Terraform](https://img.shields.io/badge/Terraform-1.5%2B-844FBA?logo=terraform&logoColor=white)](https://www.terraform.io/)
-[![Docker](https://img.shields.io/badge/Docker-Dual_Container_Sandboxing-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
-[![LangGraph](https://img.shields.io/badge/LangGraph-5--Agent_State_Machine-000000)](https://langchain-ai.github.io/langgraph/)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![GroqCloud](https://img.shields.io/badge/Groq-Sub--Second_LPU_Inference-F55036?logo=groq&logoColor=white)](https://groq.com/)
-[![Ollama](https://img.shields.io/badge/Ollama-Local_GPU_Inference-000000?logo=ollama&logoColor=white)](https://ollama.ai/)
-[![NVIDIA NIM](https://img.shields.io/badge/NVIDIA-Enterprise_NIM-76B900?logo=nvidia&logoColor=white)](https://build.nvidia.com/)
-[![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-Native_Self--Healing_CI%2FCD-2088FF?logo=github-actions&logoColor=white)](https://github.com/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-AIOps_Telemetry_Console-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
+> Tectonic is an agentic, retrieval-augmented IaC auto-remediation system. A failed Compose or Terraform check becomes a typed LangGraph state. An Observer records the incident, a Gatekeeper blocks irrelevant or unsafe inputs, the Engineer uses hybrid retrieval and dependency-graph slicing to generate a focused patch, and an ephemeral sandbox runs real Compose/Terraform tooling against it. Failed validation is fed back into a bounded retry loop. Only a sandbox-approved patch reaches the Explainer and GitHub PR stages. Prometheus, Grafana, Nagios and Telegram provide operational feedback.
 
-## NEW CHANGES
+## Architecture
 
-This section details all core enhancements, agent expansions, cloud integrations, and architectural upgrades implemented in the current production release of Tectonic:
+~~~text
+Commit / GitHub Actions / dashboard / Nagios
+                    |
+                    v
+             FastAPI or CLI entry point
+                    |
+                    v
+            LangGraph PipelineState
+                    |
+       +------------+-------------+
+       |                          |
+       v                          v
+ Observer -> Gatekeeper     Prometheus metrics
+              |
+       valid IaC incident?
+          /          \
+        no            yes
+        |              |
+      stop     RAG + graph slicing
+                       |
+                       v
+                 Engineer LLM
+                       |
+                       v
+             Ephemeral validation
+                 /          \
+              FAIL        SUCCESS
+               |             |
+        retry Engineer   Explainer/XAI
+                             |
+                             v
+                 diff + PR + notification
+~~~
 
-### 1. 5-Agent LangGraph State Machine & Explainer (XAI) Head
-* **Explainer Agent (`agents/explainer.py`)**: Added an Explainable AI (XAI) diagnostic head. Once candidate IaC passes container compilation, the Explainer synthesizes a formal 3-part audit:
-  1. *Root Cause Breakdown*: Identifies the exact lexical, syntax, or semantic schema trigger.
-  2. *Compiler Mechanics*: Explains why the upstream compiler or parser failed (e.g. YAML sexagesimal base-60 coercion, scalar vs list HCL types).
-  3. *Remediation Summary*: Contextual rationale explaining the applied fix. This diagnostic is directly injected into automated GitOps Pull Request bodies.
-* **Gatekeeper Agent (`agents/gatekeeper.py`)**: Introduced an automated security and intent guardrail. Enforces strict Pydantic schema validation to block prompt injections, arbitrary natural-language chat queries, and out-of-scope non-IaC requests before generative tokens are consumed.
-* **Deterministic Cyclic Retry Loop**: Sandboxing failures capture raw compiler `stderr` logs and route them back into the Engineer Agent with an incrementing retry counter (max 3 cycles), guaranteeing convergence without runaway execution loops.
+## Components
 
-### 2. Heterogeneous Dual-Container Ephemeral Sandboxing (`sandbox/executor.py`)
-* **Multi-IaC Validation**: Expanded beyond raw Terraform to validate diverse cloud infrastructure manifests in strictly isolated environments:
-  * **Docker Compose Sandbox (`docker/compose:1.29.2`)**: Mounts candidate YAML files into disposable containers executing `docker-compose -f docker-compose.yml config` to catch AST syntax errors, indentation errors, and YAML 1.1 unquoted integer coercion.
-  * **Terraform Sandbox (`hashicorp/terraform:latest`)**: Mounts candidate HCL into disposable containers running `terraform fmt -check`, schema parsing, and provider contract validation (e.g. enforcing `list(string)` constraints on `cidr_blocks`).
-* **Zero Host Pollution**: Containers are spawned dynamically over the local Docker socket (`/var/run/docker.sock`) with `--rm` lifecycle disposal, ensuring candidate code never alters the host system.
+| Area | Implementation | Responsibility |
+|---|---|---|
+| Orchestration | LangGraph, main.py | Typed state machine, branching, retries |
+| State | state.py | Incident, code, model, sandbox and explanation fields |
+| Observer | agents/observer.py | Captures target file and compiler log |
+| Gatekeeper | agents/gatekeeper.py + Pydantic | Scope validation and early rejection |
+| Engineer | agents/engineer.py | Retrieval, context slicing and code synthesis |
+| RAG | vector_db/hybrid_rag.py | Chroma dense search + BM25 lexical search |
+| Graph slicing | agents/iac_graph.py | Finds failed block/service and nearby dependencies |
+| Sandbox | sandbox/executor.py | Real Compose/Terraform checks in disposable containers |
+| Explainer | agents/explainer.py | Root-cause and verification report |
+| GitOps | agents/gitops.py, CLI, Actions | Diff, branch, commit and PR generation |
+| API | api_server.py | HTTP/SSE bridge for UI and operations |
+| UI | dashboard.py, pages/, frontend/ | Repair, RAG, CI/CD and operations views |
+| Scaling | scaling/autoscaler.py | CPU, memory and latency-driven Docker scaling |
+| Monitoring | Prometheus, Grafana, Nagios | Metrics, dashboards, checks and recovery |
+| Notifications | notifier/ | Telegram alerts and on-call actions |
 
-### 3. Tri-Tier Hybrid AI Inference Core (`utils.py` & Dashboard Selector)
-Tectonic implements a dynamic multi-provider routing layer balancing air-gapped data privacy against ultra-fast cloud recovery:
-* **Tier 1: Local Air-Gapped GPU (Ollama)**: Runs `qwen2.5-coder:7b` / `3b` and `nomic-embed-text` locally on physical NVIDIA hardware for organizations requiring 100% on-premises data isolation.
-* **Tier 2: Cloud LPU High Velocity (GroqCloud)**: Leverages `qwen/qwen3.8-27b` on Groq Language Processing Units (LPUs) achieving 500+ tokens/second, delivering sub-12-second end-to-end CI/CD self-healing.
-* **Tier 3: Enterprise Cloud (NVIDIA NIM)**: Direct zero-configuration enterprise inference using `meta/llama-3.2-11b-vision-instruct` and `llama-3.1-70b-instruct` for multi-resource dependency reasoning.
+## End-to-end remediation flow
 
-### 4. Headless Production CLI Runner (`cli_remediate.py`)
-* Built an automated command-line interface enabling headless execution inside containerized CI/CD runners, terminal scripts, and automated cron pipelines without requiring a browser UI:
-```bash
-python cli_remediate.py --file docker-compose.yml --error-file compose_error.log --model "groq:qwen/qwen3.8-27b"
-```
+### 1. Observer
+The Observer accepts an error log and target manifest from the CLI, UI, API or CI workflow. It preserves supplied incident data and supplies a demo incident when running without input.
 
-### 5. Native GitHub Actions Self-Healing Pipeline (`.github/workflows/tectonic-remediate.yml`)
-* Implemented live GitOps CI/CD automation that hooks directly into push and pull request events:
-  1. *Interception*: Catches Exit Code 1 when a broken commit is pushed to `main`, `feature/*`, or `test/*`.
-  2. *Autonomous Remediation*: Invokes `cli_remediate.py` on the cloud runner using GroqCloud LPU inference.
-  3. *Ephemeral Pre-Flight*: Validates the synthesized patch inside isolated Docker and Terraform runtimes.
-  4. *Automated Pull Request*: Creates a dedicated branch (`tectonic/auto-heal-*`), commits the patch, and uses GitHub CLI (`gh pr create`) to open a Pull Request containing unified diffs and XAI explanations.
-  5. *Green Pipeline Recovery*: Merging the automated PR triggers clean re-validation (Exit Code 0).
-* Verified live in production on GitHub: Pull Request #1 generated, reviewed, and merged.
+### 2. Gatekeeper and guardrails
+The Gatekeeper runs before retrieval and generation:
 
-### 6. Multi-Page Real-Time Operations Console (Streamlit)
-* Upgraded the user interface into a full-scale multi-page operations suite:
-  * **Main Execution Studio (`dashboard.py`)**: Interactive manifest repair interface, live LangGraph state visualization, diff inspection, model routing controls, and manual execution triggers.
-  * **RAG Playground (`pages/1_RAG_Playground.py`)**: Interactive ChromaDB retrieval and Gatekeeper guardrail testing.
-  * **CI/CD Pipeline Monitor (`pages/2_CICD_Pipeline.py`)**: Live GitHub Actions workflow status, GitOps webhook logs, and automated PR tracking.
+1. A deterministic fast path accepts known IaC/error indicators and rejects obvious conversation, such as “tell me a joke”, without an LLM call.
+2. Ambiguous input is classified by the selected model and parsed into the Pydantic ScopeValidation schema.
+3. Invalid JSON, invalid schema output or out-of-scope input is rejected closed.
 
-### 7. Empirical Benchmarks & Performance Metrics
-* Evaluated against 15 real-world syntax and schema corruption scenarios across Docker Compose and Terraform:
-  * **Success Rate**: 100% remediation pass rate.
-  * **Mean Time to Remediation (MTTR)**: 11.2 seconds (Cloud LPU via GroqCloud) vs 28.8 seconds (Local GPU via Ollama).
-  * **Retry Efficiency**: 100% remediated on Attempt 1 (1/3 allowed retries).
-  * **Zero Regression**: 100% clean compilation in isolated containers before PR submission.
+This is both a security boundary and a cost optimization.
 
-### 8. Forward-Looking Advanced AI Roadmap
-* **Tier 1 (NOW - Completed & Verified)**: 5-Agent LangGraph state machine, dual-container ephemeral sandboxing, tri-tier hybrid LLM routing, and native GitHub Actions GitOps loop.
-* **Tier 2 (NEXT - Planned Extensions)**:
-  * *Multi-Modal Vision-Language Architecture Auditing*: Comparing Draw.io/PNG system diagrams against Terraform HCL to detect architectural drift.
-  * *Self-Evolving LoRA Fine-Tuning*: Continuous adapter fine-tuning trained on accepted and merged GitOps remediation PRs.
-* **Tier 3 (LATER - Long-Term Research)**:
-  * *Autonomous Chaos Engineering Agents*: Proactive fault injection in non-production environments to stress test self-healing resilience.
-  * *Cross-Cloud Declarative Transpilation*: Automated AST transpilation from AWS Terraform to Azure Bicep and GCP Deployment Manager.
+### 3. Engineer
+The Engineer receives the target filename and IaC type, compiler log, retrieved rules, only the relevant code slice, and the previous rejected candidate on retries. It is instructed to return raw code only. Markdown fences are removed before validation.
 
-## 1. Executive Summary & Project Vision
+### 4. Sandbox
+Candidates are verified before GitOps delivery:
 
-Tectonic is an autonomous, closed-loop AI engineering platform designed to eliminate Infrastructure-as-Code (IaC) deployment failures, configuration drift, and broken CI/CD pipelines.
+- Compose: docker-compose config -q inside docker/compose:1.29.2.
+- Terraform: terraform fmt -check inside hashicorp/terraform:latest, followed by deterministic semantic checks for important constraints such as list(string) and Auto Scaling bounds.
 
-When cloud infrastructure deployments fail due to invalid HashiCorp Configuration Language (HCL) syntax, deprecated provider schemas, misconfigured resource attributes, or invalid Docker Compose specifications, engineering teams face costly pipeline halts. Traditional linters only detect shallow syntax violations; general-purpose chatbots generate unchecked guesses without runtime validation.
+Containers are disposable, so candidate code is tested without applying infrastructure on the host.
 
-Tectonic resolves this by establishing an autonomous, self-healing remediation pipeline powered by:
-1. Multi-Agent Orchestration via LangGraph: A stateful graph coordinating specialized agents across detection, input guardrailing, retrieval, code synthesis, container verification, and diagnostic explanation.
-2. Grounded Knowledge Retrieval (RAG): Local vector search against official infrastructure documentation using ChromaDB to ground candidate fixes in exact provider specifications.
-3. Hybrid Model Routing: Flexible execution across local air-gapped GPUs (Ollama), ultra-fast cloud LPUs (GroqCloud), and enterprise infrastructure models (NVIDIA NIM).
-4. Isolated Dual-Container Sandboxing: Ephemeral execution environments that dry-run every candidate patch using upstream binaries (`docker-compose config`, `terraform fmt`, `terraform validate`).
-5. Automated GitOps Delivery: Commits verified patches to target repositories, generates unified diffs, and opens GitHub Pull Requests complete with Explainable AI (XAI) diagnostics.
-6. AIOps Observability: Continuous telemetry tracking via Prometheus, Grafana, and an interactive multi-page Streamlit operations console.
+### 5. Bounded feedback loop
+On failure, sandbox logs become the next error_logs value. The Engineer sees the rejected patch and gets a new attempt. MAX_RETRIES = 3 prevents runaway loops. Success goes to the Explainer; exhaustion stops safely and is recorded as failed.
 
-## 2. Core Architectural Pillars
+### 6. XAI and GitOps
+The Explainer compares original and approved code and produces root-cause analysis, parser/compiler mechanics, and remediation/verification impact. The CLI writes tectonic_summary.json and tectonic_pr_body.md. GitHub Actions creates a tectonic/auto-heal-* branch, commits the patch, opens a PR and notifies Telegram.
 
-### A. The Closed-Loop Self-Healing Paradigm
-Unlike traditional generative AI tools that produce unchecked code snippets, Tectonic enforces a strict verification boundary. Candidate code is never pushed to version control until it passes execution validation inside an isolated container sandbox. If an error is detected during sandboxing, compiler stderr is routed back to the generative agent with contextual feedback, forming an automated self-correcting loop bounded by a maximum retry limit.
+## Token-saving technique: selective context, not full-manifest prompting
 
-### B. Hybrid Privacy vs. Velocity Routing
-Infrastructure configurations contain sensitive network topologies, security group definitions, and internal architecture secrets. Tectonic supports air-gapped local execution via Ollama for organizations requiring total data privacy, while simultaneously supporting cloud LPUs (GroqCloud) for engineering teams requiring sub-12-second recovery times in automated CI/CD pipelines.
+This is a key interview topic. Tectonic does not blindly send the entire repository or every manifest line to the LLM.
 
-### C. Resource-Optimized Host-to-VM Topology
-To operate within strict system constraints while utilizing high-performance hardware, Tectonic utilizes a split-tier architecture:
-* Windows Host Environment: Direct hardware access to the physical NVIDIA GPU, running Ollama on port 11434 with zero container virtualization overhead.
-* Linux Execution Environment (WSL2 / Ubuntu): Houses the LangGraph orchestrator, ChromaDB vector store, Docker execution engine for sandboxing, headless CLI runner, and the Prometheus observability stack.
+### A. Gate before generation
+Obvious non-IaC input is rejected locally, avoiding retrieval and generation calls.
 
-## 3. End-to-End System Topology
+### B. Top-k retrieval
+The Engineer queries the knowledge base using the filename and error text and sends only the top retrieved rule chunks. The current Engineer uses top_k=3, not the entire documentation corpus.
 
-The Tectonic operational topology bridges multi-model inference with containerized agent execution and native GitOps CI/CD:
+### C. IaC dependency-graph slicing
+agents/iac_graph.py parses Terraform blocks or Compose services, scores likely fault nodes using line numbers, resource names and attribute hints, then selects the failing node plus nearby dependencies with max_hops=1.
 
-```
-[ Push / PR Event (GitHub Actions) ]
-                 │
-                 ▼
-[ Pre-Flight Lint Intercept (Exit Code 1) ]
-                 │
-                 ▼
-[ TECTONIC HEADLESS ENGINE (cli_remediate.py) ]
-  (5-Agent LangGraph State Machine)
-                 │
-   ┌─────────────┼─────────────┐
-   ▼             ▼             ▼
-[ Observer ]  [ Gatekeeper ] [ Engineer Agent ]
-Isolates AST  Pydantic Guard Synthesizes Patch via
-and Stderr    blocks attacks Groq / Ollama / NIM
-   │             │             │
-   └─────────────┬─────────────┘
-                 ▼
-    [ Dual Ephemeral Sandboxes ]
-    docker/compose & hashicorp/terraform
-                 │
-     ┌───────────┴───────────┐
-     ▼                       ▼
-[ Pre-Flight Fails ]    [ Pre-Flight Passes ]
-Captures Stderr         Transitions to Explainer (XAI)
-Cycles back to Engineer Synthesizes Root-Cause Report
-(Bapped at 3 Retries)   Opens GitHub PR with Unified Diff
-```
+If aws_autoscaling_group.web_asg is broken, the model can receive that block and its referenced launch template instead of unrelated VPC, S3 and security-group blocks. stitch_repaired_slice() puts the repaired block back into the untouched original file.
 
-### Component Topology Overview
+This is structure-aware context compression or retrieval- and graph-grounded prompting. It improves latency, cost, attention and preservation of unrelated resources. It is not fine-tuning or model-weight compression: the model still runs, but receives a smaller relevant context.
 
-| Component | Execution Environment | Port / Protocol | Operational Responsibility |
-| :--- | :--- | :--- | :--- |
-| Ollama Inference Engine | Local Host (NVIDIA GPU) | `localhost:11434` (HTTP) | Local inference for Qwen 2.5 Coder and `nomic-embed-text`. |
-| GroqCloud LPU Engine | Cloud LPU API | HTTPS (REST) | Sub-second high-velocity inference for `qwen/qwen3.8-27b`. |
-| NVIDIA NIM Engine | Enterprise Cloud API | HTTPS (REST) | Enterprise reasoning via `llama-3.2-11b-vision-instruct`. |
-| LangGraph Orchestrator | Linux / WSL2 Runtime | Python Runtime | Stateful graph execution, conditional routing, and state persistence. |
-| Dual Sandbox Daemon | Linux / WSL2 Runtime | `/var/run/docker.sock` | Ephemeral containers (`docker/compose` and `hashicorp/terraform`). |
-| Streamlit Console | Linux / WSL2 Runtime | `localhost:8501` (HTTP) | Multi-page interactive telemetry, execution, and CI/CD dashboard. |
-| Prometheus Telemetry | Linux / Container | `localhost:9090` (HTTP) | Time-series database scraping operational and agentic performance metrics. |
-| GitHub Actions Runner | Cloud Ubuntu Runner | Native GitHub Workflow | Automated self-healing workflow triggering PR generation on failure. |
+### D. Retry-local feedback
+A retry adds the rejected candidate and its new sandbox error instead of accumulating an unlimited conversation history.
 
-## 4. Multi-Agent State Machine (LangGraph & Pydantic)
+### E. Validation remains authoritative
+Context reduction improves generation; the upstream parser/compiler and sandbox decide whether the result is acceptable.
 
-The core intelligence of Tectonic is organized as a directed state graph using LangGraph. Each node is a specialized agent that receives a strictly typed state model, mutates specific fields, and transitions control based on deterministic routing logic.
+## RAG implementation
 
-### Pipeline State Contract (`state.py`)
+The rule documents are docs/docker_compose_syntax.txt and docs/terraform_syntax_rules.txt. load_doc_chunks() reads .txt and .md files and splits them at Markdown level-two headings. Each chunk stores a stable ID, source, IaC type, title and content.
 
-```python
-from typing import TypedDict, Optional
+ChromaDB persists the iac_docs_hybrid collection under vector_db/chroma_storage. Chroma performs local embedding and cosine-similarity search, so the active hybrid path does not require a cloud embedding API.
 
-class PipelineState(TypedDict):
-    """The shared memory object passed between all LangGraph agents."""
-    error_logs: str
-    target_file: str
-    proposed_code: Optional[str]
-    sandbox_status: Optional[str]
-    retry_count: int
-    
-    # Guardrail, Sandbox & Telemetry States
-    is_valid_scope: Optional[bool]
-    rejection_reason: Optional[str]
-    sandbox_logs: Optional[str]
-    original_code: Optional[str]
-    model_choice: Optional[str]
-    
-    # Explainable AI (XAI) State
-    explanation: Optional[str]
-```
+The project implements Okapi BM25 directly: tokenize queries and chunks, compute document frequency and IDF, apply term-frequency saturation and length normalization, and rank exact names such as cidr_blocks, min_size and vpc_zone_identifier.
 
-### The 5 Agent Nodes
+For strategy=hybrid, dense and BM25 rankings are combined with Reciprocal Rank Fusion using rrf_k=60. The API also exposes hybrid, dense and bm25 strategies.
 
-#### Node 1: Observer Agent (`agents/observer.py`)
-* Trigger: Fired automatically when a CI/CD step or local compiler terminates with a non-zero exit code.
-* Role: Ingests raw terminal stderr, isolates the target infrastructure manifest (`docker-compose.yml`, `main.tf`), and extracts the specific compiler stack trace.
+There is an older vector_db/build_db.py path that builds an Ollama-embedding collection. The active remediation path is vector_db/hybrid_rag.py; these are separate implementations.
 
-#### Node 2: Gatekeeper Agent (`agents/gatekeeper.py`)
-* Role: Security and intent guardrail. Performs Pydantic schema validation to ensure the submitted request is an infrastructure file and not a prompt injection, conversational query, or arbitrary script execution attempt.
-* Routing: Rejects invalid inputs early to prevent unauthorized model invocation.
+## Model routing
 
-#### Node 3: Engineer Agent (`agents/engineer.py`)
-* Model Routing: Configurable across Local Ollama, GroqCloud LPU, or NVIDIA NIM.
-* Role: Ingests the broken manifest, compiler error logs, previous retry attempts, and RAG context to synthesize clean, functional IaC replacement code without markdown fluff.
+utils.py provides query_llm() and query_chat_llm() so the application is provider-neutral.
 
-#### Node 4: Sandbox Validation Agent (`sandbox/executor.py`)
-* Role: Mounts `proposed_code` into an isolated ephemeral container matching the manifest type:
-  * Docker Compose: Runs `docker-compose config` in `docker/compose:1.29.2`.
-  * Terraform: Runs `terraform fmt -check` and schema validation in `hashicorp/terraform:latest`.
-* Routing: If validation fails and `retry_count < 3`, captures compiler stderr and routes back to Node 3. If validation passes, advances to Node 5.
+| Prefix | Route | Use case |
+|---|---|---|
+| ollama: | Local Ollama HTTP API | Private/offline inference |
+| groq: | Groq OpenAI-compatible API | Fast cloud remediation |
+| nvidia: | NVIDIA NIM API | Enterprise alternative/fallback |
+| freellmapi: | Local/bridged OpenAI-compatible service | Optional local gateway |
 
-#### Node 5: Explainer Agent / XAI Head (`agents/explainer.py`)
-* Role: Analyzes the original code, the validated fix, and the compiler mechanics. Synthesizes a structured 3-part diagnostic report:
-  1. Root Cause Breakdown
-  2. Compiler Mechanics & Syntax Rule
-  3. Remediation Summary
-* Handoff: Hands off the verified fix and XAI report to the GitOps engine (`agents/gitops.py` or `cli_remediate.py`) to open an official Pull Request.
+Examples: ollama:qwen2.5-coder:3b, groq:qwen/qwen3.8-27b, groq:openai/gpt-oss-120b, and nvidia:meta/llama-3.2-11b-vision-instruct.
 
-## 5. Ephemeral Sandbox Validation & Feedback Loop
+GitHub Actions uses Groq because hosted runners cannot reach a developer's local Ollama service. Ollama is optional when GROQ_API_KEY is configured. Groq retries once on HTTP 429 and can fall back to NVIDIA if configured. Provider calls record request count, status and latency in Prometheus.
 
-The reliability of Tectonic stems from its isolated execution sandbox. Testing infrastructure code requires real tooling binaries to verify dependency trees, schema parameters, and variable interpolation.
+## API and frontend
 
-```
-       [ Candidate Code from Engineer Agent ]
-                         │
-                         ▼
-        [ Spin Up Ephemeral Docker Container ]
-       (Volume mount: candidate file to /workspace)
-                         │
-        ┌────────────────┴────────────────┐
-        ▼                                 ▼
-[ Docker Compose Sandbox ]      [ Terraform Sandbox ]
-(docker/compose:1.29.2)         (hashicorp/terraform:latest)
-docker-compose config           terraform fmt & schema check
-        │                                 │
-        └────────────────┬────────────────┘
-                         ▼
-           ┌─────────────┴─────────────┐
-           ▼                           ▼
-     Exit Code = 0               Exit Code != 0
-   (Clean Validation)          (Compilation Error)
-           │                           │
-           ▼                           ▼
-    Sandbox = SUCCESS           Sandbox = FAIL
-    Advance to Explainer Agent  Capture Compiler Stderr
-    Generate XAI Report         Check: Retries < 3?
-    Submit GitOps PR                   │
-                                ┌──────┴──────┐
-                                ▼             ▼
-                             [Yes]           [No]
-                         Loop back to    Mark Failed
-                         Engineer Agent  Halt Safely
-```
+Important routes:
 
-### Sandbox Execution Safeguards
-* Host Socket Isolation: Spawns disposable containers that are destroyed immediately upon command completion (`remove=True`).
-* Execution Timeouts: Bounded execution window preventing runaway build steps.
-* Real Upstream Binaries: Tests against pinned official images (`docker/compose:1.29.2`, `hashicorp/terraform:latest`) rather than mocked regular expressions.
+| Route | Purpose |
+|---|---|
+| GET /api/health | API and Docker availability |
+| GET /api/presets | Demo incidents |
+| GET /api/eval | Evaluation data |
+| POST /api/rag/query | Dense/BM25/hybrid retrieval |
+| POST /api/rag/chat | Guarded RAG assistant |
+| POST /api/remediate/stream | Remediation with Server-Sent Events |
+| POST /api/graph/analyze | Graph and token-slicing analysis |
+| POST /api/ops/nagios-event | Nagios event webhook |
 
-## 6. Repository Directory Structure
+The Next.js frontend is in frontend/. RepairStudio submits repairs, RagStudio inspects retrieval, EvaluationStudio shows scenarios, IacDependencyGraph shows relationships/slicing, and LiveOpsStudio shows Docker/autoscaler/telemetry state. The Streamlit console remains available through dashboard.py and pages/.
 
-```
-tectonic/
-├── .github/
-│   └── workflows/
-│       └── tectonic-remediate.yml      # Native GitHub Actions self-healing CI/CD pipeline
-├── agents/
-│   ├── observer.py                     # Compiler stderr parser & manifest isolator
-│   ├── gatekeeper.py                   # Pydantic prompt injection & intent security guardrail
-│   ├── engineer.py                     # Multi-model patch synthesis (Ollama / Groq / NIM)
-│   ├── explainer.py                    # Explainable AI (XAI) root-cause diagnostic head
-│   ├── reviewer.py                     # Sandbox node (wraps sandbox/executor.py)
-│   └── gitops.py                       # Simulated GitOps PR payload for the dashboard
-├── sandbox/
-│   └── executor.py                     # Dual-container ephemeral sandbox (Compose & Terraform)
-├── pages/
-│   ├── 1_RAG_Playground.py             # Streamlit RAG retrieval & guardrail playground
-│   └── 2_CICD_Pipeline.py              # Streamlit live GitHub Actions CI/CD monitor
-├── vector_db/                          # ChromaDB persistent collections for IaC syntax RAG
-├── docs/                               # Architecture blueprints and system documentation
-├── cli_remediate.py                    # Headless CLI runner for automated cloud pipelines
-├── dashboard.py                        # Streamlit main execution studio and state visualizer
-├── main.py                             # LangGraph state machine blueprint and compilation
-├── state.py                            # PipelineState typed dictionary data contract
-├── utils.py                            # Multi-provider inference router (Ollama, Groq, NVIDIA) & Ollama host discovery
-├── docker-compose.yml                  # Multi-service stack manifest
-├── main.tf                             # Terraform infrastructure manifest
-├── requirements.txt                    # Project dependencies (langgraph, groq, docker, streamlit)
-└── README.md                           # Main project documentation
-```
+## Autoscaling
 
-## 7. Quickstart & Deployment Runbook
+scaling/autoscaler.py watches Docker containers labelled for demo-app. It computes raw CPU from cgroup deltas, quota-normalized CPU, memory usage, and Nginx load-balancer latency from /health.
 
-### Prerequisites
-* Linux environment (Ubuntu 22.04+ or WSL2 on Windows).
-* Docker Engine installed and running with socket access (`/var/run/docker.sock`).
-* Python 3.10+ installed.
-* Optional: NVIDIA GPU with Ollama installed for local inference, or a GroqCloud / NVIDIA API key for cloud inference.
+It scales up when CPU or latency crosses a threshold. It scales down only after three consecutive low-load ticks. A cooldown prevents oscillation. Bounds are clamped and the policy is persisted in scaling/policy.json.
 
-### Step 1: Clone Repository & Set Up Virtual Environment
-```bash
-git clone https://github.com/TanmayGpta/Tectonic.git
-cd Tectonic
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
+Events use Compose --scale, are pushed to Prometheus Pushgateway, written to scaling/autoscaler_state.json, and optionally sent to Telegram.
 
-### Step 2: Configure Environment Variables
-Create a `.env` file in the project root:
-```env
-# Cloud Inference (GroqCloud - Sub-Second Velocity)
-GROQ_API_KEY=gsk_your_groq_api_key_here
+## Observability and self-healing operations
 
-# Enterprise Inference (NVIDIA NIM)
-NVIDIA_API_KEY=nvapi_your_nvidia_api_key_here
+metrics.py records fixed/failed/rejected outcomes, remediation attempts, per-agent duration, LLM request count/status/duration, sandbox count/duration, and autoscaler replicas/CPU/memory/latency.
 
-# Local Inference (Ollama)
-OLLAMA_BASE_URL=http://localhost:11434
+Nagios checks the demo load balancer on 8085, autoscaler telemetry in Pushgateway, FastAPI on 8001, Prometheus on 9090, Grafana on the internal network, and Pushgateway health. The plugin uses 0=OK, 1=WARNING, 2=CRITICAL, 3=UNKNOWN. A CRITICAL/HARD event calls tectonic_event_handler.sh, which posts to /api/ops/nagios-event.
 
-# GitOps Automation
-GITHUB_TOKEN=ghp_your_github_personal_access_token_here
-GITHUB_REPOSITORY=TanmayGpta/Tectonic
-```
+Telegram notifies on-call users about autoscaling and CI events and can expose event actions such as inspect, fix and merge, depending on the payload and GitHub integration. Tokens and chat IDs belong only in .env or GitHub Secrets.
 
-### Step 3: Run the Streamlit Operations Console
-```bash
-streamlit run dashboard.py
-```
-Open your browser to `http://localhost:8501` to access the interactive execution studio, state graph visualizer, and AIOps telemetry pages.
+## GitHub Actions
 
-### Step 4: Run a Headless CI/CD Remediation
-To execute Tectonic directly via the command line on a broken manifest:
-```bash
-python cli_remediate.py \
-  --file docker-compose.yml \
-  --error-log "services.web.ports contains an invalid type, it should be an array" \
-  --model "groq:qwen/qwen3.8-27b"
-```
+.github/workflows/tectonic-remediate.yml runs on pushes to main, test/* and feature/*, pull requests to main, and manual dispatch.
 
-## 8. Environment Variables & Configuration
+Flow: checkout; install Python and Terraform; validate Compose/Terraform; on failure run cli_remediate.py with Groq; create a tectonic/auto-heal-* branch; commit and push; create a PR with diff and XAI report; notify Telegram; let a maintainer approve checks and merge.
 
-| Variable | Default Value | Description |
-| :--- | :--- | :--- |
-| `GROQ_API_KEY` | None | API key for GroqCloud LPU high-throughput inference. |
-| `NVIDIA_API_KEY` | None | API key for NVIDIA NIM enterprise inference. |
-| `OLLAMA_BASE_URL` | `http://localhost:11434` | Endpoint for local air-gapped Ollama inference. |
-| `GITHUB_TOKEN` | None | GitHub personal access token with `repo` permissions for PR creation. |
-| `GITHUB_REPOSITORY`| None | Target repository slug (`owner/repo`) for GitOps automation. |
-| `MAX_RETRIES` | `3` | Maximum sandbox retry cycles before human escalation. |
-| `SANDBOX_TIMEOUT` | `45` | Maximum seconds allowed for container dry-run execution. |
+Required setup: Actions enabled; workflow permissions set to Read and write; Allow GitHub Actions to create and approve pull requests enabled; secrets GROQ_API_KEY, TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID; optional NVIDIA_API_KEY.
 
-Tectonic establishes an automated, resilient, and observable infrastructure recovery pipeline, transforming reactive DevOps firefighting into autonomous, verifiable engineering.
+A failed original run followed by a green PR check is expected: the first run detected the broken commit and generated the repair; the repaired branch is independently checked before merge.
+
+## Docker services
+
+docker-compose.local.yml: tectonic-api exposes FastAPI on 8000/8001 and tectonic-worker runs the autoscaler and Telegram bot.
+
+monitoring/docker-compose.yml: Prometheus 9090, Pushgateway 9091, Grafana 3009, Nagios 8080, Next.js frontend 3000, and optional FreeLLMAPI bridge 31416.
+
+scaling/docker-compose.yml: demo application and Nginx load balancer on 8085, with labels for replica discovery.
+
+The root docker-compose.yml is a sample IaC artifact and may be intentionally corrupted in tests. It is not the monitoring Compose file.
+
+## Local setup
+
+Prerequisites: Windows with Docker Desktop, Python 3.10+, Git, Node.js/npm for frontend development, and Ollama only if using local inference.
+
+From D:\Tectonic-main\Tectonic-main:
+
+~~~powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+~~~
+
+Create .env with rotated credentials:
+
+~~~dotenv
+GROQ_API_KEY=replace_with_rotated_key
+NVIDIA_API_KEY=optional_rotated_key
+TELEGRAM_BOT_TOKEN=replace_with_rotated_token
+TELEGRAM_CHAT_ID=replace_with_chat_id
+GRAFANA_ADMIN_PASSWORD=choose_a_password
+NAGIOS_ADMIN_PASSWORD=choose_a_password
+~~~
+
+Previously exposed keys/tokens must be revoked. Never commit .env, .venv, Chroma runtime data or generated secrets.
+
+Start the stack:
+
+~~~powershell
+cd D:\Tectonic-main\Tectonic-main
+docker compose -p tectonic-scaling -f scaling/docker-compose.yml up -d
+docker compose -f monitoring/docker-compose.yml up -d
+docker compose -f docker-compose.local.yml up -d
+docker compose -f docker-compose.local.yml ps
+docker compose -f monitoring/docker-compose.yml ps
+Invoke-WebRequest http://localhost:8001/api/health -UseBasicParsing
+~~~
+
+Open frontend at localhost:3000, API docs at localhost:8001/docs, Grafana at localhost:3009, Prometheus at localhost:9090, Nagios at localhost:8080/nagios/, and demo health at localhost:8085/health. Expected API health includes status=ok and docker_available=true.
+
+Run CLI remediation:
+
+~~~powershell
+python cli_remediate.py --file docker-compose.yml --error-log "yaml: line 3: did not find expected ',' or ']'" --model "groq:qwen/qwen3.8-27b"
+~~~
+
+For local Ollama: ollama pull qwen2.5-coder:3b, then select ollama:qwen2.5-coder:3b.
+
+Run tests:
+
+~~~powershell
+python -m pytest -q -p no:cacheprovider --basetemp D:\Tectonic-main\pytest-tmp
+~~~
+
+Tests cover guardrails, Terraform semantics, autoscaler policy, RAG ranking, API/SSE endpoints, graph slicing/stitching, metrics and notifier behavior.
+
+## Example repairs
+
+Compose port mapping:
+
+~~~yaml
+ports:
+  - "5432:5432"
+~~~
+
+Terraform collection type:
+
+~~~hcl
+cidr_blocks = ["0.0.0.0/0"]
+~~~
+
+Terraform Auto Scaling must satisfy min_size <= desired_capacity <= max_size. The semantic validator also requires vpc_zone_identifier to be a list of subnet IDs.
+
+## Design choices and trade-offs
+
+LangGraph makes state, branching and retries explicit and testable. Hybrid RAG combines semantic similarity with exact IaC identifier matching. Real sandboxes provide executable evidence, at the cost of Docker dependency and startup time. Human review remains the authorization boundary because infrastructure can affect security, networking and cost.
+
+Current limitations: no automatic terraform apply to AWS; no complete provider-backed validation for every resource without provider initialization; no production-grade multi-tenant authentication; Docker socket access is privileged; model fine-tuning from accepted PRs is not implemented.
+
+## Security
+
+- Store Groq, NVIDIA, Telegram and GitHub credentials only in environment variables or GitHub Secrets.
+- Rotate anything pasted into chat, screenshots, logs or commits.
+- Review generated PRs before merge and use minimum Actions permissions.
+- Treat Docker socket access as highly privileged.
+- Do not place production secrets in manifests or prompts.
+
+## Interview questions and answers
+
+### How do you prevent hallucinated infrastructure fixes?
+Rules ground the prompt, graph slicing narrows context, the model must return code, and real Compose/Terraform tools validate it in an ephemeral sandbox. The LLM is not the acceptance authority.
+
+### How does the retry loop work?
+Sandbox logs replace the incident context and route back to Engineer. The retry count is capped at three. Success routes to Explainer; exhaustion ends safely.
+
+### How do you reduce tokens?
+Fast-path guardrails avoid irrelevant calls, RAG sends top-k rules, graph slicing sends only the faulty block plus one-hop dependencies, and retries carry focused error feedback instead of an unlimited transcript.
+
+### Why BM25 plus embeddings?
+IaC contains exact names such as vpc_zone_identifier, where lexical search is strong. Embeddings help when error wording differs from documentation.
+
+### What if Groq is unavailable?
+Use Ollama locally. NVIDIA can be configured as a fallback. GitHub Actions uses cloud inference because a hosted runner cannot access local Ollama.
+
+### Validation versus deployment?
+Validation checks candidate code in a disposable environment. Deployment applies infrastructure or runs production services. Tectonic validates and creates a reviewed Git change; it does not silently apply AWS infrastructure.
+
+### What would you improve?
+Add provider-backed Terraform validation, stronger worker isolation, signed commits, structured patch schemas, OpenTelemetry traces, policy-as-code, canary checks and larger retrieval/repair evaluations.
+
+## Repository map
+
+~~~text
+Tectonic-main/
+├── agents/                   LangGraph nodes and graph slicer
+├── vector_db/                ChromaDB + BM25 hybrid RAG
+├── sandbox/                  Disposable validators
+├── notifier/                 Telegram integration
+├── scaling/                  Demo app, Nginx and autoscaler
+├── monitoring/               Prometheus, Grafana and Nagios
+├── frontend/                 Next.js operations UI
+├── pages/                    Streamlit RAG and CI/CD pages
+├── docs/                     IaC rule documents
+├── tests/                    Automated tests
+├── api_server.py             FastAPI control plane
+├── main.py                   LangGraph pipeline
+├── cli_remediate.py          Headless entry point
+├── metrics.py                Prometheus instrumentation
+├── docker-compose.local.yml  API + worker containers
+└── .github/workflows/        GitHub Actions self-healing workflow
+~~~
+
+## Project status
+
+This repository is an engineering/demo platform for autonomous IaC remediation and AIOps workflows. Before production use, review provider validation, credential handling, branch protection, Docker isolation, authentication and deployment approval policies.

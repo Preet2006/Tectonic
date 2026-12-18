@@ -9,6 +9,7 @@ services:
     environment:
       PYTHONUTF8: "1"
       TECTONIC_HOST_GATEWAY: host.docker.internal
+      TECTONIC_DOCKER_COMPOSE_BIN: docker-compose
     ports:
       - "8000:8000"
       - "8001:8001"

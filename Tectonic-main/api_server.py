@@ -459,9 +459,13 @@ def _fetch_nagios_services() -> dict[str, Any]:
     fallback_targets = [
         ("tectonic-host", "Demo-App HTTP Health (LB :8085)", f"http://{HOST_GATEWAY}:8085/health", True),
         ("tectonic-host", "Tectonic API Control Plane (:8001)", "http://localhost:8001/api/health", False),
-        ("tectonic-monitoring", "Prometheus TSDB (:9090)", "http://localhost:9090/-/healthy", False),
-        ("tectonic-monitoring", "Grafana Dashboard (:3009)", "http://localhost:3009/api/health", False),
-        ("tectonic-monitoring", "Pushgateway (:9091)", "http://localhost:9091/-/healthy", False),
+        # When the API runs in Docker, localhost points to tectonic-api itself.
+        # Use the Docker Desktop host gateway for monitoring ports published by
+        # the separate monitoring Compose project. On the host, HOST_GATEWAY
+        # defaults to localhost, so the same code works in both modes.
+        ("tectonic-monitoring", "Prometheus TSDB (:9090)", f"http://{HOST_GATEWAY}:9090/-/healthy", False),
+        ("tectonic-monitoring", "Grafana Dashboard (:3009)", f"http://{HOST_GATEWAY}:3009/api/health", False),
+        ("tectonic-monitoring", "Pushgateway (:9091)", f"http://{HOST_GATEWAY}:9091/-/healthy", False),
     ]
     services = []
     for host, name, target_url, has_eh in fallback_targets:
@@ -963,21 +967,61 @@ def nagios_event_webhook(payload: NagiosEventPayload):
     recovery_detail = "Recorded state transition"
 
     if payload.action == "auto_recover" and payload.state.upper() == "CRITICAL":
-        cmd = [
-            "docker",
-            "compose",
-            "-p",
-            SCALING_PROJECT,
-            "-f",
-            str(SCALING_COMPOSE_FILE),
-            "up",
-            "-d",
-        ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-        if proc.returncode == 0:
-            recovery_detail = "Auto-recovered demo-app via Docker Compose (triggered by Nagios Event Handler)"
-        else:
-            recovery_detail = f"Recovery command failed: {(proc.stderr or proc.stdout).strip()[:200]}"
+        # Prefer restarting existing containers through the Docker API. This
+        # avoids resolving Compose bind-mount paths from inside the API
+        # container (for example /app/scaling/nginx.conf on a Windows host).
+        client = _docker_client()
+        started: list[str] = []
+        recovery_errors: list[str] = []
+        demo_containers = []
+        if client is not None:
+            demo_containers = client.containers.list(
+                all=True,
+                filters={"label": f"tectonic.service={SCALING_SERVICE}"},
+            )
+            for container in demo_containers:
+                try:
+                    container.reload()
+                    if container.status != "running":
+                        container.start()
+                        started.append(container.name)
+                except Exception as exc:
+                    recovery_errors.append(f"{container.name}: {exc}")
+
+            try:
+                load_balancer = client.containers.get("tectonic-demo-lb")
+                load_balancer.reload()
+                if load_balancer.status != "running":
+                    load_balancer.start()
+                    started.append(load_balancer.name)
+            except Exception as exc:
+                recovery_errors.append(f"tectonic-demo-lb: {exc}")
+
+            if demo_containers and not recovery_errors:
+                recovery_detail = (
+                    "Auto-recovered existing scaling containers via Docker API"
+                    f"{': ' + ', '.join(started) if started else ''}"
+                    " (triggered by Nagios Event Handler)"
+                )
+
+        # Compose fallback is useful when containers were removed entirely.
+        if not demo_containers or recovery_errors:
+            compose_bin = os.getenv("TECTONIC_DOCKER_COMPOSE_BIN", "docker compose").split()
+            cmd = [
+                *compose_bin,
+                "-p",
+                SCALING_PROJECT,
+                "-f",
+                str(SCALING_COMPOSE_FILE),
+                "up",
+                "-d",
+            ]
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+            if proc.returncode == 0:
+                recovery_detail = "Auto-recovered demo-app via Docker Compose (triggered by Nagios Event Handler)"
+            else:
+                detail = (proc.stderr or proc.stdout).strip()[:200]
+                recovery_detail = f"Recovery failed: {detail}"
 
         if send_telegram:
             send_telegram(
